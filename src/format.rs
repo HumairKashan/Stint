@@ -5,10 +5,10 @@
 
 use std::time::Duration;
 
-use crate::error::{Error, Result};
+use crate::error::Result;
 
 /// Output style for duration formatting.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum FormatStyle {
     /// Compact format with minimal spacing (e.g., "2h30m45s")
     Compact,
@@ -28,11 +28,13 @@ pub struct DurationFormatter {
 }
 
 /// Precision level for duration formatting.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Precision {
     /// Show all non-zero components
     Full,
-    /// Show up to seconds (ignore milliseconds and smaller)
+    /// Show up to seconds (ignore milliseconds and smaller).
+    ///
+    /// Durations shorter than one second format as `0s`.
     Seconds,
     /// Show up to minutes (ignore seconds and smaller)
     Minutes,
@@ -50,24 +52,36 @@ impl Default for DurationFormatter {
 }
 
 impl DurationFormatter {
-    /// Creates a new formatter with default settings.
+    /// Creates a new formatter with default settings
+    /// ([`FormatStyle::Spaced`], [`Precision::Seconds`]).
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Sets the formatting style.
+    #[must_use]
     pub fn style(mut self, style: FormatStyle) -> Self {
         self.style = style;
         self
     }
 
     /// Sets the precision level.
+    #[must_use]
     pub fn precision(mut self, precision: Precision) -> Self {
         self.precision = precision;
         self
     }
 
     /// Formats a duration according to the configured options.
+    ///
+    /// [`FormatStyle::Clock`] always uses second resolution and ignores
+    /// [`Precision`]; hours are not wrapped into days (`25:00:00`).
+    ///
+    /// # Errors
+    ///
+    /// Currently infallible for every style and precision. The `Result`
+    /// is kept so future options can report invalid configurations.
     pub fn format(&self, duration: Duration) -> Result<String> {
         match self.style {
             FormatStyle::Clock => self.format_clock(duration),
@@ -139,11 +153,21 @@ impl DurationFormatter {
         }
 
         if millis > 0 && self.precision == Precision::Full {
-            components.push(self.format_component(millis as u64, "ms", "millisecond", "milliseconds"));
+            components.push(self.format_component(
+                millis as u64,
+                "ms",
+                "millisecond",
+                "milliseconds",
+            ));
         }
 
         if micros > 0 && self.precision == Precision::Full {
-            components.push(self.format_component(micros as u64, "us", "microsecond", "microseconds"));
+            components.push(self.format_component(
+                micros as u64,
+                "us",
+                "microsecond",
+                "microseconds",
+            ));
         }
 
         if nanos > 0 && self.precision == Precision::Full {
@@ -159,8 +183,7 @@ impl DurationFormatter {
 
         let separator = match self.style {
             FormatStyle::Compact => "",
-            FormatStyle::Spaced | FormatStyle::Long => " ",
-            FormatStyle::Clock => unreachable!(),
+            FormatStyle::Spaced | FormatStyle::Long | FormatStyle::Clock => " ",
         };
 
         Ok(components.join(separator))
@@ -176,15 +199,17 @@ impl DurationFormatter {
                     format!("{} {}", value, plural)
                 }
             }
-            FormatStyle::Compact | FormatStyle::Spaced => {
+            // Clock style never reaches here; fall back to the short form
+            // rather than panicking.
+            FormatStyle::Compact | FormatStyle::Spaced | FormatStyle::Clock => {
                 format!("{}{}", value, short)
             }
-            FormatStyle::Clock => unreachable!(),
         }
     }
 }
 
 /// Formats a duration using default settings (spaced, seconds precision).
+#[must_use]
 pub fn format(duration: Duration) -> String {
     DurationFormatter::new()
         .format(duration)
@@ -192,6 +217,7 @@ pub fn format(duration: Duration) -> String {
 }
 
 /// Formats a duration in compact style.
+#[must_use]
 pub fn format_compact(duration: Duration) -> String {
     DurationFormatter::new()
         .style(FormatStyle::Compact)
@@ -200,6 +226,7 @@ pub fn format_compact(duration: Duration) -> String {
 }
 
 /// Formats a duration in long style with full unit names.
+#[must_use]
 pub fn format_long(duration: Duration) -> String {
     DurationFormatter::new()
         .style(FormatStyle::Long)
@@ -208,6 +235,7 @@ pub fn format_long(duration: Duration) -> String {
 }
 
 /// Formats a duration in clock format (HH:MM:SS or MM:SS).
+#[must_use]
 pub fn format_clock(duration: Duration) -> String {
     DurationFormatter::new()
         .style(FormatStyle::Clock)

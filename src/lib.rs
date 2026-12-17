@@ -24,20 +24,26 @@
 //! - `500ms` - milliseconds
 //! - `1d 12h` - days and hours
 //!
-//! Supported units:
+//! Supported units (case-insensitive, so `1H` is one hour and `1M` is one minute):
 //! - `ns`, `nanosecond`, `nanoseconds`
 //! - `us`, `microsecond`, `microseconds`
 //! - `ms`, `millisecond`, `milliseconds`
-//! - `s`, `sec`, `second`, `seconds`
-//! - `m`, `min`, `minute`, `minutes`
-//! - `h`, `hr`, `hour`, `hours`
+//! - `s`, `sec`, `secs`, `second`, `seconds`
+//! - `m`, `min`, `mins`, `minute`, `minutes`
+//! - `h`, `hr`, `hrs`, `hour`, `hours`
 //! - `d`, `day`, `days`
+//!
+//! Values are non-negative integers; fractions such as `1.5h` are rejected.
+//! Each unit may appear at most once, in any order.
 //!
 //! ### Clock format
 //!
 //! Traditional time notation:
 //! - `MM:SS` - minutes and seconds (e.g., `01:30`)
 //! - `HH:MM:SS` - hours, minutes, and seconds (e.g., `02:30:45`)
+//!
+//! Seconds (and minutes in `HH:MM:SS`) must be below 60. The leading field
+//! is unbounded, so `90:00` is 90 minutes and `100:00:00` is 100 hours.
 //!
 //! ## Examples
 //!
@@ -76,6 +82,10 @@
 //! // Value out of range
 //! let result = parse("01:75"); // 75 seconds invalid
 //! assert!(matches!(result, Err(Error::ValueOutOfRange { .. })));
+//!
+//! // Errors carry positions and implement Display
+//! let err = parse("1h 5x").unwrap_err();
+//! assert_eq!(err.to_string(), "invalid time unit 'x' at position 4");
 //! ```
 //!
 //! ### Formatting
@@ -109,6 +119,7 @@
 //! assert_eq!(formatted, "1 hour 1 minute");
 //! ```
 
+#![forbid(unsafe_code)]
 #![deny(missing_docs)]
 #![warn(clippy::all)]
 
@@ -167,6 +178,7 @@ pub fn parse(input: &str) -> Result<Duration> {
 /// let duration = Duration::from_secs(3665);
 /// assert_eq!(format_duration(duration), "1h 1m 5s");
 /// ```
+#[must_use]
 pub fn format_duration(duration: Duration) -> String {
     format::format(duration)
 }
@@ -177,13 +189,7 @@ mod tests {
 
     #[test]
     fn test_parse_and_format_roundtrip() {
-        let inputs = vec![
-            "1h",
-            "30m",
-            "45s",
-            "1h 30m",
-            "2h 30m 45s",
-        ];
+        let inputs = vec!["1h", "30m", "45s", "1h 30m", "2h 30m 45s"];
 
         for input in inputs {
             let duration = parse(input).unwrap();
@@ -219,3 +225,8 @@ mod tests {
         assert!(matches!(parse("01:75"), Err(Error::ValueOutOfRange { .. })));
     }
 }
+
+/// Compiles and runs the README examples as doctests.
+#[cfg(doctest)]
+#[doc = include_str!("../README.md")]
+struct ReadmeDoctests;

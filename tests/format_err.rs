@@ -1,7 +1,9 @@
 //! Integration tests for formatting edge cases and error handling.
 
 use std::time::Duration;
-use timekit::format::{format, format_clock, format_compact, format_long, DurationFormatter, FormatStyle, Precision};
+use timekit::format::{
+    format, format_clock, format_compact, format_long, DurationFormatter, FormatStyle, Precision,
+};
 
 // Note: Most formatting operations are infallible, so these tests focus on
 // edge cases and unusual inputs that should still format correctly
@@ -152,9 +154,7 @@ fn test_format_compact_empty_components() {
 fn test_format_builder_default_values() {
     // Test that default builder values work correctly
     let duration = Duration::from_secs(90);
-    let result = DurationFormatter::new()
-        .format(duration)
-        .unwrap();
+    let result = DurationFormatter::new().format(duration).unwrap();
     // Default is Spaced style with Seconds precision
     assert_eq!(result, "1m 30s");
 }
