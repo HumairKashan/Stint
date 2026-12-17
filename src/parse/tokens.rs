@@ -76,13 +76,14 @@ impl Tokenizer {
             }
         }
 
-        num_str.parse::<u64>().map(Token::Number).map_err(|e| {
-            Error::InvalidNumber {
+        num_str
+            .parse::<u64>()
+            .map(Token::Number)
+            .map_err(|e| Error::InvalidNumber {
                 value: num_str,
                 position: start_pos,
                 reason: e.to_string(),
-            }
-        })
+            })
     }
 
     /// Parses a unit token.
@@ -121,16 +122,33 @@ impl Tokenizer {
     }
 
     /// Collects all tokens from the input.
-    pub fn tokenize(mut self) -> Result<Vec<Token>> {
+    ///
+    /// The returned vector always ends with [`Token::Eof`].
+    pub fn tokenize(self) -> Result<Vec<Token>> {
+        Ok(self
+            .tokenize_spanned()?
+            .into_iter()
+            .map(|(token, _)| token)
+            .collect())
+    }
+
+    /// Collects all tokens from the input together with the position
+    /// (0-indexed character offset) at which each token starts.
+    ///
+    /// The returned vector always ends with [`Token::Eof`], positioned at the
+    /// end of the input.
+    pub fn tokenize_spanned(mut self) -> Result<Vec<(Token, usize)>> {
         let mut tokens = Vec::new();
 
         loop {
+            self.skip_whitespace();
+            let start = self.position;
             let token = self.next_token()?;
-            if token == Token::Eof {
-                tokens.push(token);
+            let done = token == Token::Eof;
+            tokens.push((token, start));
+            if done {
                 break;
             }
-            tokens.push(token);
         }
 
         Ok(tokens)
@@ -144,46 +162,62 @@ mod tests {
     #[test]
     fn test_tokenize_simple() {
         let tokens = Tokenizer::new("1h 30m").tokenize().unwrap();
-        assert_eq!(tokens, vec![
-            Token::Number(1),
-            Token::Unit("h".to_string()),
-            Token::Number(30),
-            Token::Unit("m".to_string()),
-            Token::Eof,
-        ]);
+        assert_eq!(
+            tokens,
+            vec![
+                Token::Number(1),
+                Token::Unit("h".to_string()),
+                Token::Number(30),
+                Token::Unit("m".to_string()),
+                Token::Eof,
+            ]
+        );
     }
 
     #[test]
     fn test_tokenize_no_spaces() {
         let tokens = Tokenizer::new("2h30m45s").tokenize().unwrap();
-        assert_eq!(tokens, vec![
-            Token::Number(2),
-            Token::Unit("h".to_string()),
-            Token::Number(30),
-            Token::Unit("m".to_string()),
-            Token::Number(45),
-            Token::Unit("s".to_string()),
-            Token::Eof,
-        ]);
+        assert_eq!(
+            tokens,
+            vec![
+                Token::Number(2),
+                Token::Unit("h".to_string()),
+                Token::Number(30),
+                Token::Unit("m".to_string()),
+                Token::Number(45),
+                Token::Unit("s".to_string()),
+                Token::Eof,
+            ]
+        );
     }
 
     #[test]
     fn test_tokenize_clock_format() {
         let tokens = Tokenizer::new("01:30:45").tokenize().unwrap();
-        assert_eq!(tokens, vec![
-            Token::Number(1),
-            Token::Colon,
-            Token::Number(30),
-            Token::Colon,
-            Token::Number(45),
-            Token::Eof,
-        ]);
+        assert_eq!(
+            tokens,
+            vec![
+                Token::Number(1),
+                Token::Colon,
+                Token::Number(30),
+                Token::Colon,
+                Token::Number(45),
+                Token::Eof,
+            ]
+        );
     }
 
     #[test]
     fn test_invalid_character() {
         let result = Tokenizer::new("1h@30m").tokenize();
         assert!(matches!(result, Err(Error::InvalidCharacter { .. })));
+    }
+
+    #[test]
+    fn test_spanned_positions() {
+        let tokens = Tokenizer::new("  1h 30min").tokenize_spanned().unwrap();
+        let positions: Vec<usize> = tokens.iter().map(|(_, pos)| *pos).collect();
+        assert_eq!(positions, vec![2, 3, 5, 7, 10]);
     }
 
     #[test]

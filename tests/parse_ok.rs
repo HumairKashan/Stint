@@ -129,15 +129,15 @@ fn test_parse_case_insensitive() {
 fn test_parse_whitespace_handling() {
     assert_eq!(parse("  1h  ").unwrap(), Duration::from_secs(3600));
     assert_eq!(parse("1h  30m").unwrap(), Duration::from_secs(5400));
-    assert_eq!(parse("  1h  30m  45s  ").unwrap(), Duration::from_secs(5445));
+    assert_eq!(
+        parse("  1h  30m  45s  ").unwrap(),
+        Duration::from_secs(5445)
+    );
 }
 
 #[test]
 fn test_parse_mixed_subseconds() {
-    assert_eq!(
-        parse("1s 500ms").unwrap(),
-        Duration::from_millis(1500)
-    );
+    assert_eq!(parse("1s 500ms").unwrap(), Duration::from_millis(1500));
     assert_eq!(
         parse("2s 250ms 500us").unwrap(),
         Duration::new(2, 250_500_000)
@@ -153,7 +153,10 @@ fn test_parse_all_units_combined() {
 
 #[test]
 fn test_parse_complex_durations() {
-    assert_eq!(parse("1h30m45s500ms").unwrap(), Duration::from_millis(5445500));
+    assert_eq!(
+        parse("1h30m45s500ms").unwrap(),
+        Duration::from_millis(5445500)
+    );
     assert_eq!(parse("2d 12h").unwrap(), Duration::from_secs(216000));
     assert_eq!(parse("90m 30s").unwrap(), Duration::from_secs(5430));
 }

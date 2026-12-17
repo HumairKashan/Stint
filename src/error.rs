@@ -2,11 +2,18 @@
 //!
 //! This module defines all error types that can occur during duration parsing
 //! and formatting. All errors are explicit and descriptive to aid debugging.
+//!
+//! Every `position` field is a 0-indexed **character** offset into the string
+//! passed to [`parse`](fn@crate::parse) (not a byte offset).
 
 use std::fmt;
 
 /// The main error type for timekit operations.
+///
+/// This enum is `#[non_exhaustive]`: new variants may be added in minor
+/// releases, so match on it with a wildcard arm.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Error {
     /// The input string is empty or contains only whitespace.
     EmptyInput,
@@ -61,6 +68,17 @@ pub enum Error {
         max: u64,
     },
 
+    /// A token appeared where something else was expected
+    /// (e.g. a unit with no number before it, as in `"h"`).
+    UnexpectedToken {
+        /// The token that was found
+        found: String,
+        /// What was expected instead
+        expected: String,
+        /// Position in the input string (0-indexed)
+        position: usize,
+    },
+
     /// Unexpected end of input while parsing.
     UnexpectedEndOfInput {
         /// What was expected
@@ -71,6 +89,8 @@ pub enum Error {
     DurationOverflow,
 
     /// Invalid format string or formatting error.
+    ///
+    /// Reserved for future formatting options; no current formatter returns it.
     FormatError {
         /// Description of the formatting error
         message: String,
@@ -83,14 +103,29 @@ impl fmt::Display for Error {
             Error::EmptyInput => {
                 write!(f, "input is empty or contains only whitespace")
             }
-            Error::InvalidCharacter { character, position } => {
-                write!(f, "invalid character '{}' at position {}", character, position)
+            Error::InvalidCharacter {
+                character,
+                position,
+            } => {
+                write!(
+                    f,
+                    "invalid character '{}' at position {}",
+                    character, position
+                )
             }
             Error::InvalidUnit { unit, position } => {
                 write!(f, "invalid time unit '{}' at position {}", unit, position)
             }
-            Error::InvalidNumber { value, position, reason } => {
-                write!(f, "invalid number '{}' at position {}: {}", value, position, reason)
+            Error::InvalidNumber {
+                value,
+                position,
+                reason,
+            } => {
+                write!(
+                    f,
+                    "invalid number '{}' at position {}: {}",
+                    value, position, reason
+                )
             }
             Error::DuplicateUnit { unit } => {
                 write!(f, "duplicate time unit '{}'", unit)
@@ -98,8 +133,27 @@ impl fmt::Display for Error {
             Error::InvalidClockFormat { input, reason } => {
                 write!(f, "invalid clock format '{}': {}", input, reason)
             }
-            Error::ValueOutOfRange { component, value, max } => {
-                write!(f, "{} value {} exceeds maximum of {}", component, value, max)
+            Error::ValueOutOfRange {
+                component,
+                value,
+                max,
+            } => {
+                write!(
+                    f,
+                    "{} value {} exceeds maximum of {}",
+                    component, value, max
+                )
+            }
+            Error::UnexpectedToken {
+                found,
+                expected,
+                position,
+            } => {
+                write!(
+                    f,
+                    "unexpected '{}' at position {}, expected {}",
+                    found, position, expected
+                )
             }
             Error::UnexpectedEndOfInput { expected } => {
                 write!(f, "unexpected end of input, expected {}", expected)
