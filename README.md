@@ -1,10 +1,10 @@
-# timekit
+# Stint
 
 [![CI](https://github.com/HumairKashan/Stint/actions/workflows/ci.yml/badge.svg)](https://github.com/HumairKashan/Stint/actions/workflows/ci.yml)
 ![MSRV 1.70](https://img.shields.io/badge/MSRV-1.70-blue)
 ![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)
 
-**timekit** is a lightweight, pure Rust library for parsing and formatting
+**Stint** is a lightweight, pure Rust library for parsing and formatting
 human-readable time durations with a predictable grammar and explicit error
 handling.
 
