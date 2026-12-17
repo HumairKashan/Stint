@@ -1,5 +1,9 @@
 # timekit
 
+[![CI](https://github.com/HumairKashan/Stint/actions/workflows/ci.yml/badge.svg)](https://github.com/HumairKashan/Stint/actions/workflows/ci.yml)
+![MSRV 1.70](https://img.shields.io/badge/MSRV-1.70-blue)
+![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)
+
 **timekit** is a lightweight, pure Rust library for parsing and formatting
 human-readable time durations with a predictable grammar and explicit error
 handling.
@@ -24,6 +28,10 @@ The crate isn't on crates.io yet, so depend on it via git:
 [dependencies]
 timekit = { git = "https://github.com/HumairKashan/Stint" }
 ```
+
+To pin a release instead of tracking `main`, add a tag, e.g.
+`tag = "v0.1.0"`. The current version is **0.2.0**; see
+[CHANGELOG.md](CHANGELOG.md) for what changed.
 
 ## Quick start
 
@@ -120,7 +128,47 @@ let err = timekit::parse("1h 5x").unwrap_err();
 assert_eq!(err.to_string(), "invalid time unit 'x' at position 4");
 ```
 
-`Error` is `#[non_exhaustive]`, so include a wildcard arm when matching it.
+`Error` is `#[non_exhaustive]`, so include a wildcard arm when matching it:
+
+```rust
+use timekit::{parse, Error};
+
+let message = match parse("1h 1h") {
+    Ok(_) => "ok".to_string(),
+    Err(Error::DuplicateUnit { unit }) => format!("'{unit}' given twice"),
+    Err(other) => other.to_string(),
+};
+assert_eq!(message, "'h' given twice");
+```
+
+---
+
+## Upgrading from 0.1
+
+- Add a wildcard arm (`_ =>` or `Err(other) =>`) wherever you match on `Error`.
+- Inputs with stray colons (`1::30`, `:1:30`, `1:30:`) now return an error
+  instead of parsing.
+- A unit with no number (`"h"`) or two numbers in a row (`"1 2h"`) now returns
+  the new `Error::UnexpectedToken`.
+
+Full details in [CHANGELOG.md](CHANGELOG.md).
+
+---
+
+## Development
+
+CI runs these on every push and pull request; run them locally before
+opening a PR:
+
+```sh
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test          # unit, integration and doc tests (README examples included)
+cargo doc --no-deps
+```
+
+The README's Rust examples are compiled and run as doctests, so keep them
+correct when editing this file.
 
 ---
 
